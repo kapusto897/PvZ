@@ -2,94 +2,148 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>PvZ Mini App Prototype</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>PvZ Mini App</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
-        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-        body {
-            margin: 0;
-            padding: 0;
-            background-color: #1e241b;
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; }
+        html, body {
+            width: 100vw;
+            height: 100dvh;
+            background-color: #161b14;
             color: #fff;
             font-family: system-ui, -apple-system, sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
             overflow: hidden;
         }
+        /* Контейнер подстраивается под портретную или альбомную ориентацию */
+        #app {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            transform-origin: top left;
+        }
+        #app.rotated {
+            width: 100dvh;
+            height: 100vw;
+            transform: rotate(90deg) translateY(-100%);
+        }
         #ui-bar {
+            height: 58px;
+            flex-shrink: 0;
             display: flex;
             gap: 8px;
-            padding: 8px 12px;
-            background: #2c3527;
-            border-radius: 12px;
-            margin-bottom: 8px;
+            padding: 4px 12px;
+            background: #242c20;
+            border-bottom: 2px solid #3c4a35;
             align-items: center;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+            justify-content: space-between;
+        }
+        .left-controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
         }
         .sun-counter {
-            font-size: 18px;
+            font-size: 16px;
             font-weight: bold;
-            background: #3d4936;
-            padding: 6px 12px;
+            background: #333e2d;
+            padding: 6px 10px;
             border-radius: 8px;
             color: #ffd700;
-            min-width: 85px;
+            min-width: 78px;
             text-align: center;
+            border: 1px solid #4e5e45;
         }
         .card {
+            position: relative;
             background: #46543e;
             border: 2px solid #637658;
             border-radius: 8px;
-            padding: 6px 10px;
+            padding: 2px 10px;
+            height: 46px;
+            min-width: 54px;
             cursor: pointer;
             display: flex;
             flex-direction: column;
             align-items: center;
+            justify-content: center;
+            overflow: hidden;
             transition: transform 0.1s, border-color 0.1s;
         }
         .card.selected {
             border-color: #ffd700;
             background: #5b6e50;
-            transform: scale(1.05);
+            transform: scale(1.06);
         }
         .card.disabled {
-            opacity: 0.45;
+            opacity: 0.5;
+        }
+        .card-cooldown {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 0%;
+            background: rgba(0, 0, 0, 0.68);
             pointer-events: none;
         }
-        .card-icon { font-size: 22px; }
-        .card-cost { font-size: 12px; font-weight: bold; color: #ffeb3b; }
+        .card-icon { font-size: 20px; line-height: 1.1; z-index: 1; }
+        .card-cost { font-size: 11px; font-weight: bold; color: #ffeb3b; z-index: 1; }
+        .right-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
         #stats {
             font-size: 14px;
-            color: #a8b89f;
-            margin-left: 6px;
+            font-weight: bold;
+            color: #c5d6bc;
+        }
+        #fs-btn {
+            background: #384631;
+            color: #fff;
+            border: 1px solid #5c7051;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        #game-wrap {
+            flex: 1;
+            width: 100%;
+            height: calc(100% - 58px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #1e3314;
         }
         canvas {
-            background: #2d4c1e;
-            border: 3px solid #4a752c;
-            border-radius: 8px;
-            box-shadow: 0 6px 20px rgba(0,0,0,0.6);
-            max-width: 98vw;
-            max-height: 75vh;
-            touch-action: manipulation;
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
         }
         #overlay {
             position: absolute;
             inset: 0;
-            background: rgba(0,0,0,0.75);
+            background: rgba(0, 0, 0, 0.82);
             display: none;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            z-index: 10;
+            z-index: 20;
+            text-align: center;
+            padding: 20px;
         }
+        #overlay h1 { font-size: 24px; color: #ff5252; margin-bottom: 8px; }
         #overlay button {
-            margin-top: 15px;
-            padding: 12px 24px;
-            font-size: 18px;
+            margin-top: 16px;
+            padding: 12px 26px;
+            font-size: 16px;
             font-weight: bold;
             background: #4caf50;
             color: white;
@@ -101,78 +155,120 @@
 </head>
 <body>
 
-<div id="ui-bar">
-    <div class="sun-counter">☀️ <span id="sun-val">150</span></div>
-    
-    <div class="card" data-type="sunflower" data-cost="50">
-        <span class="card-icon">🌻</span>
-        <span class="card-cost">50</span>
-    </div>
-    <div class="card" data-type="peashooter" data-cost="100">
-        <span class="card-icon">🫛</span>
-        <span class="card-cost">100</span>
-    </div>
-    <div class="card" data-type="wallnut" data-cost="50">
-        <span class="card-icon">🥔</span>
-        <span class="card-cost">50</span>
-    </div>
-    <div class="card" data-type="shovel" data-cost="0">
-        <span class="card-icon">🪏</span>
-        <span class="card-cost">Убрать</span>
+<div id="app">
+    <div id="ui-bar">
+        <div class="left-controls">
+            <div class="sun-counter">☀️ <span id="sun-val">150</span></div>
+
+            <div class="card" data-type="sunflower" data-cost="50">
+                <div class="card-cooldown" id="cd-sunflower"></div>
+                <span class="card-icon">🌻</span>
+                <span class="card-cost">50</span>
+            </div>
+            <div class="card" data-type="peashooter" data-cost="100">
+                <div class="card-cooldown" id="cd-peashooter"></div>
+                <span class="card-icon">🫛</span>
+                <span class="card-cost">100</span>
+            </div>
+            <div class="card" data-type="wallnut" data-cost="50">
+                <div class="card-cooldown" id="cd-wallnut"></div>
+                <span class="card-icon">🥔</span>
+                <span class="card-cost">50</span>
+            </div>
+            <div class="card" data-type="shovel" data-cost="0">
+                <span class="card-icon">🪏</span>
+                <span class="card-cost">Убрать</span>
+            </div>
+        </div>
+
+        <div class="right-controls">
+            <div id="stats">Волна: <span id="wave-val">1</span></div>
+            <button id="fs-btn" title="Во весь экран">⛶</button>
+        </div>
     </div>
 
-    <div id="stats">Волна: <span id="wave-val">1</span></div>
-</div>
+    <div id="game-wrap">
+        <canvas id="game" width="900" height="450"></canvas>
+    </div>
 
-<canvas id="game" width="900" height="500"></canvas>
-
-<div id="overlay">
-    <h1 id="overlay-title">ЗОМБИ СЪЕЛИ ТВОИ МОЗГИ!</h1>
-    <p id="overlay-sub">Пройдено волн: 1</p>
-    <button onclick="resetGame()">Играть снова</button>
+    <div id="overlay">
+        <h1 id="overlay-title">ЗОМБИ СЪЕЛИ ТВОИ МОЗГИ!</h1>
+        <p id="overlay-sub">Пройдено волн: 1</p>
+        <button onclick="resetGame()">Играть снова</button>
+    </div>
 </div>
 
 <script>
-    // Инициализация Telegram WebApp
-    if (window.Telegram && window.Telegram.WebApp) {
-        const tg = window.Telegram.WebApp;
-        tg.ready();
-        tg.expand();
+    const appEl = document.getElementById('app');
+    let isPortraitRotated = false;
+
+    // Полноэкранный режим Telegram + браузерный Fallback
+    function enterFullscreen() {
+        if (window.Telegram && window.Telegram.WebApp) {
+            const tg = window.Telegram.WebApp;
+            tg.ready();
+            tg.expand();
+            if (typeof tg.requestFullscreen === 'function' && !tg.isFullscreen) {
+                try { tg.requestFullscreen(); } catch (e) {}
+            }
+        }
+        const docEl = document.documentElement;
+        if (!document.fullscreenElement && docEl.requestFullscreen) {
+            docEl.requestFullscreen().catch(() => {});
+        }
     }
+
+    document.getElementById('fs-btn').addEventListener('click', enterFullscreen);
+    enterFullscreen();
+
+    // Проверка ориентации: если экран вертикальный — разворачиваем контейнер на 90°
+    function checkOrientation() {
+        if (window.innerHeight > window.innerWidth) {
+            appEl.classList.add('rotated');
+            isPortraitRotated = true;
+        } else {
+            appEl.classList.remove('rotated');
+            isPortraitRotated = false;
+        }
+    }
+    window.addEventListener('resize', checkOrientation);
+    checkOrientation();
 
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
 
-    // Константы поля
     const ROWS = 5;
     const COLS = 9;
     const CELL_W = canvas.width / COLS;
     const CELL_H = canvas.height / ROWS;
 
-    // Состояние игры
+    // Конфиг растений с кулдаунами (в кадрах при 60 FPS: 450 = 7.5 сек, 1500 = 25 сек)
+    const PLANT_CONFIG = {
+        sunflower:  { cost: 50,  hp: 100, icon: '🌻', rate: 420, cooldown: 450  },
+        peashooter: { cost: 100, hp: 100, icon: '🫛', rate: 90,  cooldown: 450  },
+        wallnut:    { cost: 50,  hp: 650, icon: '🥔', rate: 0,   cooldown: 1500 }
+    };
+
     let suns = 150;
     let selectedTool = null;
     let plants = [];
     let zombies = [];
     let projectiles = [];
     let fallingSuns = [];
+    let cooldowns = { sunflower: 0, peashooter: 0, wallnut: 0 };
     let frame = 0;
     let wave = 1;
     let zombiesSpawnedInWave = 0;
     let zombiesPerWave = 5;
     let gameOver = false;
 
-    const PLANT_CONFIG = {
-        sunflower:  { cost: 50,  hp: 100, icon: '🌻', rate: 420 }, // ~7 сек при 60fps
-        peashooter: { cost: 100, hp: 100, icon: '🫛', rate: 90  }, // ~1.5 сек
-        wallnut:    { cost: 50,  hp: 600, icon: '🥔', rate: 0   }
-    };
-
-    // UI логика
     const cards = document.querySelectorAll('.card');
     cards.forEach(card => {
         card.addEventListener('click', () => {
             const type = card.dataset.type;
+            const cost = parseInt(card.dataset.cost);
+            if (type !== 'shovel' && (suns < cost || cooldowns[type] > 0)) return;
+
             if (selectedTool === type) {
                 selectedTool = null;
                 card.classList.remove('selected');
@@ -187,11 +283,22 @@
     function updateUI() {
         document.getElementById('sun-val').textContent = suns;
         document.getElementById('wave-val').textContent = wave;
+
         cards.forEach(card => {
+            const type = card.dataset.type;
             const cost = parseInt(card.dataset.cost);
-            if (cost > suns) {
+            const cdRemaining = cooldowns[type] || 0;
+
+            if (type !== 'shovel') {
+                const maxCd = PLANT_CONFIG[type].cooldown;
+                const pct = (cdRemaining / maxCd) * 100;
+                const cdEl = document.getElementById(`cd-${type}`);
+                if (cdEl) cdEl.style.height = `${pct}%`;
+            }
+
+            if (cost > suns || cdRemaining > 0) {
                 card.classList.add('disabled');
-                if (selectedTool === card.dataset.type) {
+                if (selectedTool === type) {
                     selectedTool = null;
                     card.classList.remove('selected');
                 }
@@ -201,20 +308,27 @@
         });
     }
 
-    // Обработка кликов и тапов по канвасу
+    // Корректный пересчет координат нажатия с учетом поворота на 90°
     canvas.addEventListener('pointerdown', (e) => {
         if (gameOver) return;
         const rect = canvas.getBoundingClientRect();
-        const scaleX = canvas.width / rect.width;
-        const scaleY = canvas.height / rect.height;
-        const x = (e.clientX - rect.left) * scaleX;
-        const y = (e.clientY - rect.top) * scaleY;
+        let normX, normY;
 
-        // 1. Сначала проверяем сбор солнышек
+        if (isPortraitRotated) {
+            normX = (e.clientY - rect.top) / rect.height;
+            normY = 1 - (e.clientX - rect.left) / rect.width;
+        } else {
+            normX = (e.clientX - rect.left) / rect.width;
+            normY = (e.clientY - rect.top) / rect.height;
+        }
+
+        const x = normX * canvas.width;
+        const y = normY * canvas.height;
+
+        // 1. Сбор солнышек
         for (let i = fallingSuns.length - 1; i >= 0; i--) {
             const s = fallingSuns[i];
-            const dist = Math.hypot(x - s.x, y - s.y);
-            if (dist < 38) {
+            if (Math.hypot(x - s.x, y - s.y) < 42) {
                 suns += 25;
                 fallingSuns.splice(i, 1);
                 updateUI();
@@ -222,7 +336,7 @@
             }
         }
 
-        // 2. Взаимодействие с сеткой
+        // 2. Посадка или выкапывание
         const col = Math.floor(x / CELL_W);
         const row = Math.floor(y / CELL_H);
         if (row < 0 || row >= ROWS || col < 0 || col >= COLS || !selectedTool) return;
@@ -238,10 +352,11 @@
             return;
         }
 
-        if (existingIdx === -1) {
+        if (existingIdx === -1 && cooldowns[selectedTool] <= 0) {
             const cfg = PLANT_CONFIG[selectedTool];
             if (suns >= cfg.cost) {
                 suns -= cfg.cost;
+                cooldowns[selectedTool] = cfg.cooldown;
                 plants.push({
                     type: selectedTool,
                     row,
@@ -259,17 +374,15 @@
         }
     });
 
-    // Спавн солнца с неба
     function spawnSkySun() {
         fallingSuns.push({
             x: 60 + Math.random() * (canvas.width - 120),
             y: -20,
-            targetY: 60 + Math.random() * (canvas.height - 120),
+            targetY: 55 + Math.random() * (canvas.height - 110),
             life: 600
         });
     }
 
-    // Спавн зомби
     function spawnZombie() {
         const row = Math.floor(Math.random() * ROWS);
         zombies.push({
@@ -283,15 +396,22 @@
         });
     }
 
-    // Игровой цикл
     function update() {
         if (gameOver) return;
         frame++;
 
-        // Небесные солнца каждые ~10 сек
+        // Уменьшаем кулдауны карточек
+        let cdChanged = false;
+        for (const key in cooldowns) {
+            if (cooldowns[key] > 0) {
+                cooldowns[key]--;
+                cdChanged = true;
+            }
+        }
+        if (cdChanged && frame % 3 === 0) updateUI();
+
         if (frame % 600 === 0) spawnSkySun();
 
-        // Логика волн и спавна зомби
         const spawnInterval = Math.max(120, 360 - wave * 35);
         if (frame % spawnInterval === 0 && zombiesSpawnedInWave < zombiesPerWave) {
             spawnZombie();
@@ -305,26 +425,24 @@
             updateUI();
         }
 
-        // Обновление растений
         plants.forEach(p => {
             p.timer++;
             const cfg = PLANT_CONFIG[p.type];
             if (p.type === 'sunflower' && p.timer >= cfg.rate) {
                 p.timer = 0;
                 fallingSuns.push({
-                    x: p.x + (Math.random() * 30 - 15),
+                    x: p.x + (Math.random() * 26 - 13),
                     y: p.y,
-                    targetY: p.y + 15,
+                    targetY: p.y + 12,
                     life: 600
                 });
             } else if (p.type === 'peashooter' && p.timer >= cfg.rate) {
-                const hasZombieInRow = zombies.some(z => z.row === p.row && z.x > p.x);
-                if (hasZombieInRow) {
+                if (zombies.some(z => z.row === p.row && z.x > p.x)) {
                     p.timer = 0;
                     projectiles.push({
                         row: p.row,
                         x: p.x + 25,
-                        y: p.y - 5,
+                        y: p.y - 4,
                         speed: 5,
                         damage: 20
                     });
@@ -332,17 +450,13 @@
             }
         });
 
-        // Обновление снарядов
         for (let i = projectiles.length - 1; i >= 0; i--) {
             const proj = projectiles[i];
             proj.x += proj.speed;
-
             if (proj.x > canvas.width) {
                 projectiles.splice(i, 1);
                 continue;
             }
-
-            // Попадание по зомби
             const hitZombie = zombies.find(z => z.row === proj.row && Math.abs(z.x - proj.x) < 25);
             if (hitZombie) {
                 hitZombie.hp -= proj.damage;
@@ -350,7 +464,6 @@
             }
         }
 
-        // Обновление зомби
         for (let i = zombies.length - 1; i >= 0; i--) {
             const z = zombies[i];
             if (z.hp <= 0) {
@@ -358,7 +471,6 @@
                 continue;
             }
 
-            // Проверка на столкновение с растением
             const targetPlant = plants.find(p => p.row === z.row && z.x - p.x < 35 && z.x - p.x > -10);
             if (targetPlant) {
                 z.eating = true;
@@ -372,7 +484,6 @@
                 z.x -= z.speed;
             }
 
-            // Проигрыш
             if (z.x < 10) {
                 gameOver = true;
                 document.getElementById('overlay-sub').textContent = `Пройдено волн: ${wave}`;
@@ -380,7 +491,6 @@
             }
         }
 
-        // Обновление солнышек
         for (let i = fallingSuns.length - 1; i >= 0; i--) {
             const s = fallingSuns[i];
             if (s.y < s.targetY) s.y += 1.2;
@@ -389,11 +499,9 @@
         }
     }
 
-    // Отрисовка (именно сюда потом подставляются твои PNG-картинки)
     function draw() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        // Шахматная сетка газона
         for (let r = 0; r < ROWS; r++) {
             for (let c = 0; c < COLS; c++) {
                 ctx.fillStyle = (r + c) % 2 === 0 ? '#3a6324' : '#32571f';
@@ -404,37 +512,30 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        // Растения
         plants.forEach(p => {
-            ctx.font = '46px serif';
+            ctx.font = '44px serif';
             ctx.fillText(PLANT_CONFIG[p.type].icon, p.x, p.y);
-            
-            // Полоска ХП (если повреждено)
             if (p.hp < p.maxHp) {
                 ctx.fillStyle = 'red';
-                ctx.fillRect(p.x - 20, p.y + 28, 40, 5);
+                ctx.fillRect(p.x - 20, p.y + 26, 40, 4);
                 ctx.fillStyle = '#4caf50';
-                ctx.fillRect(p.x - 20, p.y + 28, 40 * (p.hp / p.maxHp), 5);
+                ctx.fillRect(p.x - 20, p.y + 26, 40 * (p.hp / p.maxHp), 4);
             }
         });
 
-        // Зомби
         zombies.forEach(z => {
-            ctx.font = '48px serif';
+            ctx.font = '46px serif';
             const wobble = z.eating ? Math.sin(frame * 0.3) * 3 : Math.sin(frame * 0.1) * 2;
             ctx.fillText('🧟', z.x, z.y + wobble);
-
-            // Полоска ХП зомби
             ctx.fillStyle = '#333';
-            ctx.fillRect(z.x - 20, z.y - 34, 40, 5);
+            ctx.fillRect(z.x - 20, z.y - 32, 40, 4);
             ctx.fillStyle = '#ff5252';
-            ctx.fillRect(z.x - 20, z.y - 34, 40 * (z.hp / z.maxHp), 5);
+            ctx.fillRect(z.x - 20, z.y - 32, 40 * (z.hp / z.maxHp), 4);
         });
 
-        // Снаряды (горошины)
         projectiles.forEach(proj => {
             ctx.beginPath();
-            ctx.arc(proj.x, proj.y, 9, 0, Math.PI * 2);
+            ctx.arc(proj.x, proj.y, 8, 0, Math.PI * 2);
             ctx.fillStyle = '#76ff03';
             ctx.fill();
             ctx.strokeStyle = '#33691e';
@@ -442,9 +543,8 @@
             ctx.stroke();
         });
 
-        // Солнышки
         fallingSuns.forEach(s => {
-            ctx.font = '38px serif';
+            ctx.font = '36px serif';
             ctx.fillText('☀️', s.x, s.y);
         });
     }
@@ -461,6 +561,7 @@
         zombies = [];
         projectiles = [];
         fallingSuns = [];
+        cooldowns = { sunflower: 0, peashooter: 0, wallnut: 0 };
         frame = 0;
         wave = 1;
         zombiesSpawnedInWave = 0;
